@@ -29,6 +29,7 @@ Take the artifacts from the DesktopEditors tag build, not from the PR build. `sc
 - [ ] macOS: paste the URL of `macos-packages-nextcloud-office-arm64` into brander, queue signing and download the DMG
 - [ ] Upload them over the unsigned ones, keeping the names brander gives them (`Nextcloud-Office-DesktopEditors-{{BASE}}-{{BUILD}}-windows-x64.exe`, `-windows-arm64.exe`, `-macos-arm64.dmg`): `scp *.exe *.dmg office_uploader@download.nextcloud.com:/var/www/html/office/desktopeditors/{{BASE}}/{{BUILD}}/`
 - [ ] Replace the unsigned `.exe`/`.dmg` on [nextcloud-releases/Office-DesktopEditors](https://github.com/nextcloud-releases/Office-DesktopEditors/releases/tag/v{{VERSION}}): `gh release upload --clobber v{{VERSION}} -R nextcloud-releases/Office-DesktopEditors *.exe *.dmg`
+- [ ] Then the Nextcloud Office update feeds, which sign the files on that release, so only after the upload above: `gh workflow run update-feeds.yml -R Euro-Office/DesktopEditors -f tag=v{{VERSION}} -f brand=nextcloud-office`, and wait for the [run](https://github.com/Euro-Office/DesktopEditors/actions/workflows/update-feeds.yml) to be green. Euro-Office's feeds come from its tag build
 - [ ] Add the changelog to both DesktopEditors releases (until the build adds it)
 - [ ] Final release only: `ssh office_uploader@download.nextcloud.com bash /home/office_uploader/update-latest-symlink.sh` (rc builds never become `latest`). It refuses to move the desktop editors while a signed package is missing
 
@@ -36,6 +37,7 @@ Take the artifacts from the DesktopEditors tag build, not from the PR build. `sc
 
 - [ ] GitHub releases exist with changelog, as prerelease for an rc and as latest for the final release: [Euro-Office/DocumentServer](https://github.com/Euro-Office/DocumentServer/releases/tag/v{{VERSION}}), [Euro-Office/DesktopEditors](https://github.com/Euro-Office/DesktopEditors/releases/tag/v{{VERSION}}), [nextcloud-releases/Office-DocumentServer](https://github.com/nextcloud-releases/Office-DocumentServer/releases/tag/v{{VERSION}}), [nextcloud-releases/Office-DesktopEditors](https://github.com/nextcloud-releases/Office-DesktopEditors/releases/tag/v{{VERSION}})
 - [ ] Images are pushed: `ghcr.io/euro-office/documentserver:v{{VERSION}}`, `ghcr.io/nextcloud-releases/office-documentserver:v{{VERSION}}` (final release: `:latest` too)
+- [ ] Update feeds: each prints the version and its own release's files: `for f in Euro-Office/DesktopEditors/releases/download/v{{VERSION}}/euro-office nextcloud-releases/Office-DesktopEditors/releases/download/v{{VERSION}}/nextcloud-office; do for p in macos windows; do curl -fsSL "https://github.com/$f-appcast-$p.xml" | grep -oE '<sparkle:version>[^<]+|url="[^"]+"'; done; done`. Final release only: the same with `releases/latest/download/` in place of `releases/download/v{{VERSION}}/`, the address the apps check
 - [ ] Files are on the download server: `ssh office_uploader@download.nextcloud.com ls /var/www/html/office/{docserver,desktopeditors}/{{BASE}}/{{BUILD}}`
 - [ ] Final release only: the APT/DNF repositories serve {{VERSION}}
 - [ ] rc only: post the release in the team chat and Matrix and ask for testing
