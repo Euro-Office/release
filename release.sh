@@ -94,7 +94,25 @@ collect_notes() {
     gh_retry api "repos/$slug/compare/$old...$new" --paginate --jq '.commits[].sha' | while read -r sha; do
       gh_retry api "repos/$slug/commits/$sha/pulls" --jq '.[] | select(.merged_at) | "* \(.title) by @\(.user.login) in \(.html_url)"'
     done | awk '!seen[$0]++'
-  fi | awk -v n="$name" '/^\* .+ by @[^ ]+ in https:\/\/github\.com\/[^ ]+\/pull\/[0-9]+$/ { print n "\t" substr($0, 3) }' >>"$out.prs"
+  fi | awk -v n="$name" '/^\* .+ by @[^ ]+ in https:\/\/github\.com\/[^ ]+\/pull\/[0-9]+$/ { print n "\t" substr($0, 3) }' |
+    credit_backports "$slug" >>"$out.prs"
+}
+
+# stdin: head branch, title and body of a PR. Prints the number of the PR it backports, if any.
+original_pr() { { grep -oE '^backport/[0-9]+/|[Bb]ackport of (PR )?#[0-9]+' || true; } | sed -n 1p | tr -cd '0-9'; }
+
+# stdin: "<name><TAB><title> by @user in <url>". Credits a backport, opened by the bot or by hand,
+# to the author of the original PR: from its backport/<N>/ branch or "Backport of #N".
+credit_backports() {
+  local slug=$1 line orig author
+  while IFS= read -r line; do
+    if [[ ${line#*$'\t'} =~ \[stable-|[Bb]ackport ]] &&
+      orig=$(gh_retry api "repos/$slug/pulls/${line##*/pull/}" --jq '.head.ref, .title, .body // ""' </dev/null | original_pr) &&
+      [ -n "$orig" ] && author=$(gh_retry api "repos/$slug/pulls/$orig" --jq .user.login </dev/null) && [ -n "$author" ]; then
+      line=$(sed -E "s# by @[^ ]+ in (https://[^ ]+)\$# by @$author in \1#" <<<"$line")
+    fi
+    printf '%s\n' "$line"
+  done
 }
 
 # [repo#N](url) links and plain author names, so neither cross-references nor mentions notify anyone.
