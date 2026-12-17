@@ -60,6 +60,29 @@ check "group_notes" "$(group_notes <<<"$prs")" "$want"
 check "pr_links" "$(pr_links <<<'* core: fix crash by @renovate[bot] in https://github.com/Euro-Office/DocumentServer/pull/420')" '* core: fix crash by renovate[bot] in [DocumentServer#420](https://github.com/Euro-Office/DocumentServer/pull/420)'
 check "group_notes backports" "$(group_notes <<<$'core\tfix(deps): bump brotli [stable-9.3.7] by @a in https://github.com/Euro-Office/core/pull/189\nDocumentServer\t[stable-9.3.7] ci: x by @b in https://github.com/Euro-Office/DocumentServer/pull/479')" $'### Other changes\n\n* core: fix(deps): bump brotli by @a in https://github.com/Euro-Office/core/pull/189\n* DocumentServer: ci: x by @b in https://github.com/Euro-Office/DocumentServer/pull/479'
 check "group_notes empty" "$(group_notes </dev/null)" ""
+# shellcheck disable=SC2329 # called through credit_backports
+gh() {
+  case "$*" in
+    *pulls/150\ *) printf 'backport/117/stable-9.3\n[stable-9.3] fix: a\nBackport of PR #117\n' ;;
+    *pulls/541\ *) printf 'fix-csv\n[stable-9.3] fix: b\nBackport of #378.\n' ;;
+    *pulls/306\ *) printf 'ci-stable\nci: c (backport of #99)\n\n' ;;
+    *pulls/682\ *) printf 'e2e\ntest: backport the e2e suite\nNo original.\n' ;;
+    *pulls/117\ *) echo rikled ;;
+    *pulls/378\ *) echo gpopa-ionos ;;
+    *pulls/99\ *) echo chrip ;;
+    *) echo "unexpected gh $*" >&2; return 1 ;;
+  esac
+}
+check "credit_backports" "$(credit_backports Euro-Office/core <<<$'core\t[stable-9.3] fix: a by @backportbot[bot] in https://github.com/Euro-Office/core/pull/150
+core\t[stable-9.3] fix: b by @juliusknorr in https://github.com/Euro-Office/core/pull/541
+core\tci: c (backport of #99) by @juliusknorr in https://github.com/Euro-Office/core/pull/306
+core\ttest: backport the e2e suite by @juliusknorr in https://github.com/Euro-Office/core/pull/682
+core\tfix: plain by @d in https://github.com/Euro-Office/core/pull/7')" $'core\t[stable-9.3] fix: a by @rikled in https://github.com/Euro-Office/core/pull/150
+core\t[stable-9.3] fix: b by @gpopa-ionos in https://github.com/Euro-Office/core/pull/541
+core\tci: c (backport of #99) by @chrip in https://github.com/Euro-Office/core/pull/306
+core\ttest: backport the e2e suite by @juliusknorr in https://github.com/Euro-Office/core/pull/682
+core\tfix: plain by @d in https://github.com/Euro-Office/core/pull/7'
+unset -f gh
 tmp=$(mktemp -d)
 printf '# Change log\n\n## 9.3.5\n\n* old\n' >"$tmp/CHANGELOG.md"
 printf '## v9.3.6\n\n* new\n' >"$tmp/section"
