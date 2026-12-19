@@ -101,8 +101,18 @@ collect_notes() {
 pr_links() { sed -E 's#by @([^ ]+) in (https://github\.com/[^/ ]+/([^/ ]+)/pull/([0-9]+))$#by \1 in [\3\#\4](\2)#'; }
 
 # stdin: "<repo><TAB><PR title> by @user in <url>". Groups by the conventional commit type of the title.
+# A <tag> in a title goes in backticks, so Markdown does not take it for HTML.
 group_notes() {
   awk -F '\t' '
+    function code_tags(s,   n, part, i, r) {
+      n = split(s, part, "`"); r = ""
+      for (i = 1; i <= n; i++) {
+        # Odd parts are outside code spans.
+        if (i % 2) gsub(/<[^<>]*>/, "`&`", part[i])
+        r = r (i > 1 ? "`" : "") part[i]
+      }
+      return r
+    }
     {
       # Backport PRs carry the target branch in the title.
       sub(/^\[stable-[0-9.]+\] /, "", $2); sub(/ \[stable-[0-9.]+\] by @/, " by @", $2)
@@ -115,7 +125,7 @@ group_notes() {
         if (group != "breaking" && scope != "deps: " && (head == "feat" || head == "fix" || head == "perf")) group = head
         if (group != "other") line = scope rest
       }
-      out[group] = out[group] "* " $1 ": " line "\n"
+      out[group] = out[group] "* " $1 ": " code_tags(line) "\n"
     }
     END {
       n = split("breaking feat fix perf other", order, " ")
